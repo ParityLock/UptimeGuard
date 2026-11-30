@@ -1,61 +1,105 @@
-# UptimeGuard
+<p align="center">
+  <img src="assets/logo.png" alt="UptimeGuard Logo" width="128" height="128" />
+</p>
 
-Lightweight Windows tray utility & watchdog that tracks **real OS uptime** (immune to Windows Fast Startup), counts **Sleep / Hibernate** cycles, detects **system fatigue ("sleepiness")** directly from Windows Event Log and kernel metrics, and offers **Smart Session Save & Restore** before rebooting.
+<h1 align="center">UptimeGuard</h1>
 
-Built in clean, readable Python so anyone can inspect, tweak, or run it from source — and packaged as a single standalone `UptimeGuard.exe` for one-click use.
+<p align="center">
+  <strong>Event-driven Windows uptime, sleep-fatigue watchdog &amp; smart session reboot utility.</strong>
+</p>
 
-## Features
+<p align="center">
+  <a href="https://github.com/ParityLock/UptimeGuard/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/ParityLock/UptimeGuard/release.yml?branch=main&label=Build&style=flat-square" alt="Build Status" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square" alt="MIT License" /></a>
+  <a href="https://github.com/ParityLock/UptimeGuard/releases"><img src="https://img.shields.io/github/v/release/ParityLock/UptimeGuard?style=flat-square&color=22c55e" alt="Latest Release" /></a>
+  <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20x64-0078d4?style=flat-square" alt="Windows 10/11" />
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square" alt="Python 3.10+" />
+</p>
 
-- **Real Uptime Tracking:** Uses `GetTickCount64` (catches Windows Fast Startup when normal "Shut down" doesn't actually reset the kernel).
-- **Event-Driven Sleep & Fatigue Detector (Zero Polling Spam):**
-  - Hooks native Win32 `WM_POWERBROADCAST` (`Resume`) to scan immediately after wake-up, plus a lightweight check every 10 minutes.
-  - Counts **Modern Standby / Sleep** (`Event ID 506` & `42/S3`) and **Hibernate** (`Event ID 42/S4`) since last real boot.
-  - Detects early "sleepiness" signs before hitting hard hour limits:
-    - Accumulated sleep/hibernate cycles
-    - Display driver resets (`Display` Event ID `4101`)
-    - `dwm.exe` / `explorer.exe` crashes (`Application Error` ID `1000`)
-    - `Kernel-PnP` driver errors (`Event ID 219`)
-    - Windows Update pending reboot flags (`RebootPending` / `RebootRequired`)
-    - High `NonPagedPool` (via `psapi.GetPerformanceInfo`), `dwm.exe` RAM, or `explorer.exe` handle leaks
-- **Instant Escalation Alerts + Quiet Mode:**
-  - Immediate Windows Toast notification when system status escalates (`FRESH` -> `SLEEPY` -> `REBOOT SOON` -> `CRITICAL`).
-  - Quiet Hours & automatic suppression during fullscreen games (`SHQueryUserNotificationState`).
-- **Dark Windows 11 Tray Flyout Dashboard:** Left-click the tray icon for a dark flyout card showing uptime, sleeps, fatigue state, kernel metrics, and streak records (`stats.json`).
-- **Smart Session Save & Restore:**
-  - Dark GUI checklist before rebooting: pick which browsers, open Explorer folders, PowerShell/Terminal windows (with recent `PSReadLine` commands copied to clipboard), and GUI apps to reopen after a clean `shutdown /g` restart.
-- **Reboot Scheduler with 60s Cancel Warning:** Schedule a Smart or Clean reboot after N minutes, at `HH:MM`, or after a specific process exits — always preceded by a prominent 60-second countdown dialog with **Cancel** and **+15 min** buttons.
-- **Self-Healing Watchdog:** One-click Task Scheduler Autostart + 5-minute Guard right from Settings (no admin required).
-- **Customizable Tray Icon & Localization:** 3 crisp anti-aliased icon styles (`halo`, `ring`, `days`), vertical offset slider, and automatic **EN / UA** localization.
+---
+
+**UptimeGuard** is a lightweight, zero-bloat Windows tray utility that tracks **true kernel uptime** (immune to Windows Fast Startup), counts **Sleep / Hibernate** cycles, detects early **system fatigue ("sleepiness")** directly from the Windows Event Log and kernel memory pools, and lets you perform a **Smart Reboot** that automatically reopens your browsers, Explorer folders, PowerShell terminals, and desktop apps after a clean restart.
+
+## Key Capabilities
+
+| Module | What It Does |
+| :--- | :--- |
+| **True Kernel Uptime (`GetTickCount64`)** | Tracks actual time since the last real cold boot or restart, ignoring Windows Fast Startup fake shutdowns that preserve stale kernel state. |
+| **Event-Driven Sleep &amp; Fatigue Detector** | Hooks native Win32 `WM_POWERBROADCAST` (`Resume`) to scan immediately after wake-up with zero polling spam. Reads Windows Event Log natively (`win32evtlog`) to count Modern Standby / S3 sleeps (`506`, `42/S3`) and hibernations (`42/S4`). |
+| **Early System Degradation Telemetry** | Escalates status (`FRESH` -> `SLEEPY` -> `REBOOT SOON` -> `CRITICAL`) before hard hour limits if it detects accumulated sleep/hibernate cycles, GPU driver resets (`Display 4101`), `dwm.exe` / `explorer.exe` crashes (`Application Error 1000`), `Kernel-PnP` errors (`219`), Windows Update pending reboot flags, or high `NonPagedPool` (`psapi.GetPerformanceInfo`), `dwm.exe` RAM, and `explorer.exe` handle counts. |
+| **Instant Escalation Toasts &amp; Focus Mode** | Sends native WinRT Windows Toast notifications (UTF-16LE encoded, custom `AppUserModelId`, tray fallback) the moment status escalates, while automatically suppressing alerts during **Quiet Hours** and fullscreen Direct3D games / Presentation Mode (`SHQueryUserNotificationState`). |
+| **Dark Windows 11 Flyout &amp; Streak Stats** | Left-click the tray icon for a borderless dark flyout anchored to the monitor work area, displaying live uptime, sleep/hibernate counts, fatigue reasons, kernel metrics, and local streak records (`stats.json`). |
+| **Smart Session Save &amp; Restore** | Dark GUI checklist before rebooting: choose which browsers (`shutdown /g` + `--restore-last-session`), open Explorer folders (`Shell.Application`), PowerShell/Windows Terminal windows (with recent `PSReadLine` commands copied to clipboard), and GUI apps to restore after a clean restart. |
+| **Reboot Scheduler + 60s Cancel Guard** | Schedule a Smart or Clean reboot after *N* minutes, at a specific `HH:MM`, or once a chosen process exits — always preceded by a topmost **60-second countdown warning** with prominent **Cancel** and **Delay +15 min** buttons. |
+| **Zero-SSD-Wear Self-Healing Watchdog** | One-click installation from Settings (no admin required) via native Task Scheduler COM API (`Schedule.Service`). Uses a tiny 6-line silent WMI `guard.vbs` check every 5 minutes so the `--onefile` binary is never unpacked when already running. |
+| **Custom Tray Icons &amp; Localization** | 4x supersampled anti-aliased icons (`halo` 50% opacity glow, `ring`, or `days` badge) with adjustable vertical offset (`-6` to `+6` px) and built-in **English / Ukrainian** localization (`auto` / `en` / `uk`). |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Wake["Win32 WM_POWERBROADCAST\n(Power Resume Event)"] --> App["UptimeGuard Controller\n(Single-Instance + IPC)"]
+    Guard["Task Scheduler\n(5-min silent guard.vbs)"] -.->|"Revives if stopped\n(0 bytes SSD wear)"| App
+    App --> Tel["Native Telemetry\nGetTickCount64 | win32evtlog\npsapi.dll | Registry"]
+    Tel --> Engine["Uptime &amp; Fatigue Engine\nFRESH -> SLEEPY -> REBOOT SOON -> CRITICAL"]
+    Engine --> Tray["Tray Icon &amp; Dark Flyout\n(Halo / Ring / Days)"]
+    Engine --> Toast["WinRT Toast Notifier\n(Quiet Hours &amp; Gaming Aware)"]
+    App --> Sched["Reboot Scheduler\n(Delay / Time / Process Exit\n+ 60s Cancel Countdown)"]
+    App --> Sess["Smart Session Manager\n(shutdown /g + Explorer\n+ Browsers + PSReadLine)"]
+```
+
+Zero third-party kernel drivers or heavy runtimes: all Windows integrations use native `ctypes`, `winreg`, and `pywin32`, with `Pillow`, `pystray`, and `psutil` as the only external Python dependencies.
 
 ## Quick Start
 
-### Option 1: Standalone `.exe` (No Python required)
-1. Download `UptimeGuard.exe` from [Releases](../../releases).
-2. Double-click `UptimeGuard.exe` — it appears in your system tray.
-3. Left-click the tray icon -> **Settings** -> **Install Autostart + Watchdog**.
+### Option 1: Standalone `.exe` (Recommended, No Python Required)
+
+1. Download **`UptimeGuard.exe`** from [Releases](https://github.com/ParityLock/UptimeGuard/releases).
+2. Double-click `UptimeGuard.exe` — it starts quietly in your system tray (double-clicking again wakes the running instance and opens the Flyout).
+3. Left-click the tray icon -> **Settings** -> **Install Autostart + Watchdog** (no administrator rights needed).
 
 ### Option 2: Run from Source (Python 3.10+)
-```bash
+
+```powershell
 git clone https://github.com/ParityLock/UptimeGuard.git
 cd UptimeGuard
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+
+# Launch with live console logs
 python main.py --debug
 ```
 
 ### CLI Flags
-```bash
-python main.py --status      # Print live uptime, sleep counts, and kernel telemetry
-python main.py --debug       # Run with live console logging
-python main.py --install     # Register Task Scheduler autostart & 5-min guard
-python main.py --uninstall   # Remove Task Scheduler tasks
+
+```powershell
+python main.py --status      # Print live uptime, sleep counts, fatigue state & kernel metrics
+python main.py --debug       # Run tray app with live console logging
+python main.py --install     # Register Task Scheduler autostart & 5-min silent guard
+python main.py --uninstall   # Remove Task Scheduler tasks and guard.vbs
 ```
 
-## Build Standalone `.exe` Locally
-```bash
+### Build Standalone `.exe` Locally
+
+```powershell
 pip install pyinstaller
 python build.py
 ```
-The single-file executable will be created at `dist/UptimeGuard.exe`.
+
+The single-file executable is generated at `dist/UptimeGuard.exe` (~20 MB).
+
+### SmartScreen &amp; Verifying Releases
+
+- **Windows SmartScreen:** `UptimeGuard.exe` is an unsigned open-source PyInstaller binary, so SmartScreen may show *"Windows protected your PC"* on first launch. Click **More info -> Run anyway**, or run directly from readable source via Option 2.
+- **Transparent CI Builds:** Every release binary is built automatically on GitHub-hosted Windows runners via [`.github/workflows/release.yml`](.github/workflows/release.yml) after passing the full unit test suite.
+
+## Running Tests
+
+```powershell
+python -m unittest discover -s tests -v
+```
 
 ## License
-MIT License — see [LICENSE](LICENSE).
+
+Released under the [MIT License](LICENSE).
