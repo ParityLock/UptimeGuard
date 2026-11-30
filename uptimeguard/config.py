@@ -67,6 +67,11 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "suppressInFullscreen": True,
     "iconStyle": "halo",  # "halo", "ring", "days"
     "iconOffsetY": -2,  # -6 to +6 px on 32x32 canvas
+    "themeLegacy": False,
+    "themeLight": False,
+    "themeDark": True,
+    "themeFrutigerAero": False,
+    "frutigerAeroUnlocked": False,
     "fatigue": {
         "warnSleepCount": 12,
         "alertSleepCount": 25,
@@ -137,6 +142,36 @@ class ConfigManager:
             cfg["iconStyle"] = "halo"
         if cfg.get("language") not in ("auto", "en", "uk"):
             cfg["language"] = "auto"
+
+        def sanitize_bool(d: dict[str, Any], key: str, default: bool) -> None:
+            val = d.get(key, default)
+            if isinstance(val, bool):
+                d[key] = val
+            elif isinstance(val, (int, float)):
+                d[key] = bool(val)
+            elif isinstance(val, str):
+                low = val.strip().lower()
+                if low in ("true", "1", "yes", "on"):
+                    d[key] = True
+                elif low in ("false", "0", "no", "off"):
+                    d[key] = False
+                else:
+                    d[key] = default
+            else:
+                d[key] = default
+
+        sanitize_bool(cfg, "themeLegacy", False)
+        sanitize_bool(cfg, "themeLight", False)
+        sanitize_bool(cfg, "themeDark", True)
+        sanitize_bool(cfg, "themeFrutigerAero", False)
+        sanitize_bool(cfg, "frutigerAeroUnlocked", False)
+
+        if not cfg["frutigerAeroUnlocked"]:
+            cfg["themeFrutigerAero"] = False
+        if cfg["themeLight"] and cfg["themeDark"]:
+            cfg["themeDark"] = False
+        if not cfg["themeFrutigerAero"] and not cfg["themeDark"] and not cfg["themeLight"]:
+            cfg["themeDark"] = True
 
         fcfg = cfg.get("fatigue")
         if not isinstance(fcfg, dict):

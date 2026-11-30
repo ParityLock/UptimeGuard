@@ -37,6 +37,15 @@ from uptimeguard.telemetry import (
     is_fullscreen_or_gaming,
     is_in_quiet_hours,
 )
+from uptimeguard.themes import (
+    FRUTIGER_AERO,
+    LEGACY_DARK,
+    LEGACY_LIGHT,
+    PALETTES,
+    POLISHED_DARK,
+    POLISHED_LIGHT,
+    resolve_theme,
+)
 from uptimeguard.ui import UIManager
 from uptimeguard.watchdog import write_guard_vbs
 
@@ -74,6 +83,132 @@ class TestConfig(unittest.TestCase):
                 self.assertEqual(san["iconOffsetY"], 6)
                 self.assertEqual(san["language"], "auto")
                 self.assertEqual(san["fatigue"]["warnSleepCount"], 1)
+
+    def test_config_theme_boolean_sanitization(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            with mock.patch("uptimeguard.config.get_data_dir", return_value=tmp_path):
+                cm = ConfigManager()
+                # Defaults: Polished Dark, Frutiger Aero locked
+                self.assertFalse(cm.data["themeLegacy"])
+                self.assertFalse(cm.data["themeLight"])
+                self.assertTrue(cm.data["themeDark"])
+                self.assertFalse(cm.data["themeFrutigerAero"])
+                self.assertFalse(cm.data["frutigerAeroUnlocked"])
+
+                # Locked Frutiger Aero must force themeFrutigerAero=False; both Light & Dark False -> Dark True
+                cm.config_path.write_text(
+                    json.dumps({
+                        "themeLegacy": "0",
+                        "themeLight": "false",
+                        "themeDark": "no",
+                        "themeFrutigerAero": "true",
+                        "frutigerAeroUnlocked": False,
+                    }),
+                    encoding="utf-8",
+                )
+                san = cm.load()
+                self.assertFalse(san["themeLegacy"])
+                self.assertFalse(san["themeLight"])
+                self.assertTrue(san["themeDark"])
+                self.assertFalse(san["themeFrutigerAero"])
+                self.assertFalse(san["frutigerAeroUnlocked"])
+
+                # Light + Dark both True -> Light wins, Dark becomes False; Legacy + Light combo preserved
+                cm.config_path.write_text(
+                    json.dumps({
+                        "themeLegacy": "yes",
+                        "themeLight": 1,
+                        "themeDark": True,
+                        "themeFrutigerAero": "invalid_str",
+                        "frutigerAeroUnlocked": "invalid_str",
+                    }),
+                    encoding="utf-8",
+                )
+                san2 = cm.load()
+                self.assertTrue(san2["themeLegacy"])
+                self.assertTrue(san2["themeLight"])
+                self.assertFalse(san2["themeDark"])
+                self.assertFalse(san2["themeFrutigerAero"])
+                self.assertFalse(san2["frutigerAeroUnlocked"])
+
+                # Unlocked Frutiger Aero preserves themeFrutigerAero=True
+                cm.config_path.write_text(
+                    json.dumps({
+                        "themeLegacy": True,
+                        "themeLight": True,
+                        "themeDark": False,
+                        "themeFrutigerAero": True,
+                        "frutigerAeroUnlocked": True,
+                    }),
+                    encoding="utf-8",
+                )
+                san3 = cm.load()
+                self.assertTrue(san3["frutigerAeroUnlocked"])
+                self.assertTrue(san3["themeFrutigerAero"])
+                self.assertTrue(san3["themeLegacy"])
+                self.assertTrue(san3["themeLight"])
+
+
+class TestThemes(unittest.TestCase):
+    def test_resolve_all_five_themes(self):
+        # 1. Default -> Polished Dark
+        self.assertEqual(resolve_theme(None), POLISHED_DARK)
+        self.assertEqual(resolve_theme({}), POLISHED_DARK)
+        self.assertEqual(resolve_theme({"themeDark": True, "themeLight": False, "themeLegacy": False}), POLISHED_DARK)
+
+        # 2. Polished Light
+        self.assertEqual(resolve_theme({"themeLight": True, "themeDark": False, "themeLegacy": False}), POLISHED_LIGHT)
+
+        # 3. Legacy Dark
+        self.assertEqual(resolve_theme({"themeLegacy": True, "themeDark": True, "themeLight": False}), LEGACY_DARK)
+
+        # 4. Legacy Light (simultaneous Legacy + Light combo)
+        self.assertEqual(resolve_theme({"themeLegacy": True, "themeLight": True, "themeDark": False}), LEGACY_LIGHT)
+
+        # 5. Frutiger Aero locked -> ignored even if themeFrutigerAero=True
+        self.assertEqual(
+            resolve_theme({"frutigerAeroUnlocked": False, "themeFrutigerAero": True, "themeLegacy": True, "themeLight": True}),
+            LEGACY_LIGHT,
+        )
+
+        # 6. Frutiger Aero unlocked & checked -> overrides Legacy/Light/Dark
+        self.assertEqual(
+            resolve_theme({"frutigerAeroUnlocked": True, "themeFrutigerAero": True, "themeLegacy": True, "themeLight": True}),
+            FRUTIGER_AERO,
+        )
+        self.assertEqual(
+            resolve_theme({"frutigerAeroUnlocked": True, "themeFrutigerAero": True, "themeDark": True}),
+            FRUTIGER_AERO,
+        )
+
+        # 7. Unchecking Frutiger Aero restores underlying Light/Dark/Legacy combo
+        self.assertEqual(
+            resolve_theme({"frutigerAeroUnlocked": True, "themeFrutigerAero": False, "themeLegacy": True, "themeLight": True}),
+            LEGACY_LIGHT,
+        )
+
+    def test_all_palette_and_ui_font_sizes_are_integers(self):
+        font_attrs = (
+            "font_title",
+            "font_heading",
+            "font_section",
+            "font_body",
+            "font_body_bold",
+            "font_small",
+            "font_badge",
+            "font_btn",
+        )
+        for name, pal in PALETTES.items():
+            for attr in font_attrs:
+                fspec = getattr(pal, attr)
+                self.assertIsInstance(fspec[1], int, f"{name}.{attr} size must be int, got {fspec[1]!r}")
+                self.assertNotIsInstance(fspec[1], bool)
+
+        ui_src = (ROOT / "uptimeguard" / "ui.py").read_text(encoding="utf-8")
+        # Ensure no float font sizes like ("Segoe UI", 9.5) or (p.font_bold, 8.5)
+        float_font_re = re.compile(r'font\s*=\s*\([^)]*,\s*\d+\.\d+')
+        self.assertIsNone(float_font_re.search(ui_src), "Float font size found in uptimeguard/ui.py")
 
 
 class TestI18n(unittest.TestCase):
@@ -243,33 +378,69 @@ class TestUI(unittest.TestCase):
                 ui = UIManager(app)
                 ui.root.update()
 
-                # Open and immediately verify all 5 windows can instantiate & close cleanly
-                ui.show_flyout()
-                ui.root.update()
-                if ui._flyout and ui._flyout.winfo_exists():
-                    ui._flyout.destroy()
+                # Smoke-test all 5 windows across Polished Dark, Polished Light, Legacy Light, and Frutiger Aero
+                theme_configs = [
+                    ("polished_dark", {"themeLegacy": False, "themeLight": False, "themeDark": True, "themeFrutigerAero": False, "frutigerAeroUnlocked": False}),
+                    ("polished_light", {"themeLegacy": False, "themeLight": True, "themeDark": False, "themeFrutigerAero": False, "frutigerAeroUnlocked": False}),
+                    ("legacy_light", {"themeLegacy": True, "themeLight": True, "themeDark": False, "themeFrutigerAero": False, "frutigerAeroUnlocked": False}),
+                    ("frutiger_aero", {"themeLegacy": False, "themeLight": False, "themeDark": True, "themeFrutigerAero": True, "frutigerAeroUnlocked": True}),
+                ]
 
-                ui.show_settings_dialog()
-                ui.root.update()
-                if ui._settings_win and ui._settings_win.winfo_exists():
-                    ui._settings_win.destroy()
+                for expected_name, t_overrides in theme_configs:
+                    cfg.data.update(t_overrides)
+                    self.assertEqual(resolve_theme(cfg.data).name, expected_name)
 
-                ui.show_schedule_dialog()
-                ui.root.update()
-                if ui._sched_win and ui._sched_win.winfo_exists():
-                    ui._sched_win.destroy()
+                    ui.show_flyout()
+                    ui.root.update()
+                    if ui._flyout and ui._flyout.winfo_exists():
+                        ui._flyout.destroy()
 
-                ui.show_reboot_dialog()
-                ui.root.update()
-                if ui._reboot_win and ui._reboot_win.winfo_exists():
-                    ui._reboot_win.destroy()
+                    ui.show_settings_dialog()
+                    ui.root.update()
+                    if ui._settings_win and ui._settings_win.winfo_exists():
+                        ui._settings_win.destroy()
 
-                sched_obj = app.scheduler.schedule_delay(5, smart=True)
-                ui.show_countdown_warning(sched_obj, seconds=30)
-                ui.root.update()
-                if ui._countdown_win and ui._countdown_win.winfo_exists():
-                    ui._countdown_win.destroy()
-                app.scheduler.cancel()
+                    ui.show_schedule_dialog()
+                    ui.root.update()
+                    if ui._sched_win and ui._sched_win.winfo_exists():
+                        ui._sched_win.destroy()
+
+                    ui.show_reboot_dialog()
+                    ui.root.update()
+                    if ui._reboot_win and ui._reboot_win.winfo_exists():
+                        ui._reboot_win.destroy()
+
+                    sched_obj = app.scheduler.schedule_delay(5, smart=True)
+                    ui.show_countdown_warning(sched_obj, seconds=30)
+                    ui.root.update()
+                    if ui._countdown_win and ui._countdown_win.winfo_exists():
+                        ui._countdown_win.destroy()
+                    app.scheduler.cancel()
+
+                # Verify Frutiger Aero bubble Easter Egg (5 rapid clicks -> permanent unlock + toast)
+                cfg.data.update({
+                    "themeLegacy": False,
+                    "themeLight": False,
+                    "themeDark": True,
+                    "themeFrutigerAero": False,
+                    "frutigerAeroUnlocked": False,
+                })
+                with mock.patch("uptimeguard.ui.send_toast") as mock_toast:
+                    ui.show_settings_dialog()
+                    ui.root.update()
+                    bubble = getattr(ui._settings_win, "_aero_bubble", None)
+                    self.assertIsNotNone(bubble, "Aero bubble should appear when frutigerAeroUnlocked is False")
+                    for _ in range(5):
+                        bubble._on_click()
+                    # Advance Tk event loop for pop animation (~5 steps * 45ms = 225ms)
+                    deadline = time.perf_counter() + 1.5
+                    while not cfg.data.get("frutigerAeroUnlocked") and time.perf_counter() < deadline:
+                        ui.root.update()
+                        time.sleep(0.02)
+                    self.assertTrue(cfg.data["frutigerAeroUnlocked"])
+                    self.assertTrue(mock_toast.called)
+                    if ui._settings_win and ui._settings_win.winfo_exists():
+                        ui._settings_win.destroy()
 
                 # Prove shutdown() exits run_mainloop() cleanly without hanging!
                 def trigger_exit():

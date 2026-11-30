@@ -32,7 +32,8 @@
 | **Smart Session Save &amp; Restore** | Dark GUI checklist before rebooting: choose which browsers (`shutdown /g` + `--restore-last-session`), open Explorer folders (`Shell.Application`), PowerShell/Windows Terminal windows (with recent `PSReadLine` commands copied to clipboard), and GUI apps to restore after a clean restart. |
 | **Reboot Scheduler + 60s Cancel Guard** | Schedule a Smart or Clean reboot after *N* minutes, at a specific `HH:MM`, or once a chosen process exits — always preceded by a topmost **60-second countdown warning** with prominent **Cancel** and **Delay +15 min** buttons. |
 | **Zero-SSD-Wear Self-Healing Watchdog** | One-click installation from Settings (no admin required) via native Task Scheduler COM API (`Schedule.Service`). Uses a tiny 6-line silent WMI `guard.vbs` check every 5 minutes so the `--onefile` binary is never unpacked when already running. |
-| **Custom Tray Icons &amp; Localization** | 4x supersampled anti-aliased icons (`halo` 50% opacity glow, `ring`, or `days` badge) with adjustable vertical offset (`-6` to `+6` px) and built-in **English / Ukrainian** localization (`auto` / `en` / `uk`). |
+| **Custom Tray Icons, Themes &amp; Localization** | 4x supersampled anti-aliased icons (`halo` 50% opacity glow, `ring`, or `days` badge) with adjustable vertical offset (`-6` to `+6` px), polished **Dark / Light / Legacy** theme combinations (plus a hidden Windows 7 glass Easter Egg), and built-in **English / Ukrainian** localization (`auto` / `en` / `uk`). |
+| **Modern Themes &amp; Hidden Easter Egg** | Polished Dark and Light themes, combinable Legacy Light/Dark checkboxes, Windows 11 rounded corners, and a hidden Windows 7 glass Easter Egg waiting to be discovered. |
 
 ## Architecture
 
