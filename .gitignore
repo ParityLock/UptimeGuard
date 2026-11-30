@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+
+# PyInstaller build artifacts
+build/
+dist/
+*.spec
+
+# Runtime local data
+data/
+*.log
+*.flag
+*.heartbeat
+stats.json
+session-snapshot.json
+
+# IDE / OS
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
