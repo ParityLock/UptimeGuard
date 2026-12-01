@@ -43,6 +43,7 @@ from uptimeguard.themes import (
     LEGACY_LIGHT,
     PALETTES,
     POLISHED_DARK,
+    metric_gradient_color,
     POLISHED_LIGHT,
     resolve_theme,
 )
@@ -187,6 +188,20 @@ class TestThemes(unittest.TestCase):
             resolve_theme({"frutigerAeroUnlocked": True, "themeFrutigerAero": False, "themeLegacy": True, "themeLight": True}),
             LEGACY_LIGHT,
         )
+
+    def test_metric_gradient_color_smooth_transitions(self):
+        # Dark theme endpoints and midpoints
+        self.assertEqual(metric_gradient_color(900, 990, 1800, 2970, is_dark=True), "#22C55E")
+        self.assertEqual(metric_gradient_color(1800, 990, 1800, 2970, is_dark=True), "#EAB308")
+        self.assertEqual(metric_gradient_color(3200, 990, 1800, 2970, is_dark=True), "#EF4444")
+        mid_gy = metric_gradient_color(1395, 990, 1800, 2970, is_dark=True)
+        self.assertNotIn(mid_gy, ("#22C55E", "#EAB308", "#EF4444"))
+        self.assertRegex(mid_gy, r"^#[0-9A-F]{6}$")
+
+        # Light / Aero theme high-contrast endpoints
+        self.assertEqual(metric_gradient_color(600, 660, 1200, 2100, is_dark=False), "#15803D")
+        self.assertEqual(metric_gradient_color(1200, 660, 1200, 2100, is_dark=False), "#B45309")
+        self.assertEqual(metric_gradient_color(2500, 660, 1200, 2100, is_dark=False), "#DC2626")
 
     def test_all_palette_and_ui_font_sizes_are_integers(self):
         font_attrs = (

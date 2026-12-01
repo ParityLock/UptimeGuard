@@ -51,6 +51,18 @@ flowchart LR
 
 Zero third-party kernel drivers or heavy runtimes: all Windows integrations use native `ctypes`, `winreg`, and `pywin32`, with `Pillow`, `pystray`, and `psutil` as the only external Python dependencies.
 
+## Understanding Kernel / UI Metrics
+
+In the Flyout dashboard, the **Kernel / UI** row (`NP` | `DWM` | `Hnd`) colors each number with a **smooth continuous gradient** (green -> yellow/amber -> red) as it approaches its warning and critical thresholds, so you can spot slow memory/handle leaks long before Windows starts stuttering:
+
+| Metric | What It Measures | Healthy (Green) | Warning (Yellow) | Critical (Red) | Why It Matters |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **`NP`** | **Non-Paged Pool** (`psapi.GetPerformanceInfo`) | `<= ~990 MB` | `1800 MB` (default) | `>= ~2970 MB` | RAM locked permanently by kernel drivers (Wi-Fi, GPU, audio, USB) that can never be paged to disk. A steady climb across sleep cycles usually indicates a leaking driver that only a real restart clears. |
+| **`DWM`** | **Desktop Window Manager** (`dwm.exe` RAM) | `<= ~660 MB` | `1200 MB` (default) | `>= ~2100 MB` | Compositor memory for all Windows 10/11 windows, animations, and GPU surfaces. High values after many sleeps lead to UI stutter, laggy window dragging, and dropped frames. |
+| **`Hnd`** | **Explorer Handles** (`explorer.exe` handle count) | `<= ~11,600` | `20,000` (default) | `>= ~35,000` | Kernel handles held by the Windows shell (taskbar, file windows, tray). Runaway growth causes sluggish file dialogs, broken focus, or taskbar glitches. |
+
+All warning thresholds (`warnNonPagedPoolMB`, `warnDwmRamMB`, `warnExplorerHandles`) are customizable in **Settings** or `config.json`, and the gradient automatically rescales to your thresholds.
+
 ## Quick Start
 
 ### Option 1: Standalone `.exe` (Recommended, No Python Required)

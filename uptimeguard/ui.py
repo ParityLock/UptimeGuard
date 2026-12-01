@@ -20,7 +20,7 @@ from .notifications import send_toast
 from .scheduler import RebootSchedule
 from .session import collect_active_session_items
 from .telemetry import SystemSnapshot
-from .themes import ThemePalette, apply_aero_glass_frame_chrome, apply_window_chrome, resolve_theme
+from .themes import ThemePalette, apply_aero_glass_frame_chrome, apply_window_chrome, metric_gradient_color, resolve_theme
 from .watchdog import install_watchdog_tasks, is_watchdog_installed, uninstall_watchdog_tasks
 
 
@@ -994,7 +994,30 @@ class UIManager:
         fat_clr = p.fg if snap.fatigue_level == "OK" else p.level_color(snap.fatigue_level)
         fat_txt = snap.fatigue_summary[:34] + ("..." if len(snap.fatigue_summary) > 34 else "")
         row(tr(lang, "fatigue"), fat_txt, fat_clr, divider=True)
-        row(tr(lang, "kernel_metrics"), f"NP {snap.nonpaged_mb}MB | DWM {snap.dwm_mb}MB | Hnd {snap.explorer_handles}", divider=True)
+
+        # Smooth green -> yellow -> red gradient for each Kernel / UI metric
+        if not p.is_legacy:
+            tk.Frame(box, bg=p.border_subtle, height=1).pack(fill="x", pady=4)
+        kr = tk.Frame(box, bg=p.bg_card)
+        kr.pack(fill="x", pady=2)
+        tk.Label(kr, text=tr(lang, "kernel_metrics"), bg=p.bg_card, fg=p.fg_muted, font=p.font_body).pack(side="left", padx=(0, 10))
+
+        fcfg = self.app.cfg.data.get("fatigue", {})
+        w_np = float(fcfg.get("warnNonPagedPoolMB", 1800))
+        w_dwm = float(fcfg.get("warnDwmRamMB", 1200))
+        w_hnd = float(fcfg.get("warnExplorerHandles", 20000))
+
+        c_np = metric_gradient_color(snap.nonpaged_mb, w_np * 0.55, w_np, w_np * 1.65, is_dark=p.is_dark)
+        c_dwm = metric_gradient_color(snap.dwm_mb, w_dwm * 0.55, w_dwm, w_dwm * 1.75, is_dark=p.is_dark)
+        c_hnd = metric_gradient_color(snap.explorer_handles, w_hnd * 0.58, w_hnd, w_hnd * 1.75, is_dark=p.is_dark)
+
+        km_vals = tk.Frame(kr, bg=p.bg_card)
+        km_vals.pack(side="right")
+        tk.Label(km_vals, text=f"NP {snap.nonpaged_mb}MB", bg=p.bg_card, fg=c_np, font=p.font_body_bold).pack(side="left")
+        tk.Label(km_vals, text=" | ", bg=p.bg_card, fg=p.fg_muted, font=p.font_body).pack(side="left")
+        tk.Label(km_vals, text=f"DWM {snap.dwm_mb}MB", bg=p.bg_card, fg=c_dwm, font=p.font_body_bold).pack(side="left")
+        tk.Label(km_vals, text=" | ", bg=p.bg_card, fg=p.fg_muted, font=p.font_body).pack(side="left")
+        tk.Label(km_vals, text=f"Hnd {snap.explorer_handles}", bg=p.bg_card, fg=c_hnd, font=p.font_body_bold).pack(side="left")
 
         longest_h = self.app.stats.longest_streak_hours()
         avg_h = self.app.stats.average_uptime_hours()

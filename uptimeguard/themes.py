@@ -538,3 +538,43 @@ def apply_aero_glass_frame_chrome(win: Any, border_hex: str = "#4E92C6", alpha: 
         win.attributes("-alpha", float(alpha))
     except Exception:
         pass
+
+
+def _lerp_hex(c1: str, c2: str, t: float) -> str:
+    t = max(0.0, min(1.0, float(t)))
+    r1, g1, b1 = int(c1[1:3], 16), int(c1[3:5], 16), int(c1[5:7], 16)
+    r2, g2, b2 = int(c2[1:3], 16), int(c2[3:5], 16), int(c2[5:7], 16)
+    r = int(round(r1 + (r2 - r1) * t))
+    g = int(round(g1 + (g2 - g1) * t))
+    b = int(round(b1 + (b2 - b1) * t))
+    return f"#{r:02X}{g:02X}{b:02X}"
+
+
+def metric_gradient_color(
+    value: float,
+    green_at: float,
+    warn_at: float,
+    crit_at: float,
+    is_dark: bool = True,
+) -> str:
+    """Return a smooth RGB gradient hex color (green -> yellow/amber -> red) for a kernel/UI metric."""
+    if is_dark:
+        c_green = "#22C55E"
+        c_yellow = "#EAB308"
+        c_red = "#EF4444"
+    else:
+        # High-contrast jewel tones for crisp readability on white / Aero cards
+        c_green = "#15803D"
+        c_yellow = "#B45309"
+        c_red = "#DC2626"
+
+    val = float(value)
+    if val <= green_at:
+        return c_green
+    if val >= crit_at:
+        return c_red
+    if val < warn_at:
+        span = max(1e-6, warn_at - green_at)
+        return _lerp_hex(c_green, c_yellow, (val - green_at) / span)
+    span = max(1e-6, crit_at - warn_at)
+    return _lerp_hex(c_yellow, c_red, (val - warn_at) / span)
