@@ -61,6 +61,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "criticalCooldownMinutes": 30,
     "notifyOnStartupIfOverdue": True,
     "notifyOnLevelIncrease": True,
+    "notificationsEnabled": True,
     "quietHoursEnabled": False,
     "quietHoursStart": "23:00",
     "quietHoursEnd": "08:00",
@@ -160,6 +161,7 @@ class ConfigManager:
             else:
                 d[key] = default
 
+        sanitize_bool(cfg, "notificationsEnabled", True)
         sanitize_bool(cfg, "themeLegacy", False)
         sanitize_bool(cfg, "themeLight", False)
         sanitize_bool(cfg, "themeDark", True)

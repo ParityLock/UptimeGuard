@@ -380,6 +380,10 @@ class TestUI(unittest.TestCase):
                     def snooze_one_hour(self):
                         pass
 
+                    def toggle_notifications(self):
+                        self.cfg.data["notificationsEnabled"] = not bool(self.cfg.data.get("notificationsEnabled", True))
+                        return self.cfg.data["notificationsEnabled"]
+
                     def refresh_now(self, **kwargs):
                         pass
 

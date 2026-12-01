@@ -1054,12 +1054,24 @@ class UIManager:
 
         btn_row2 = tk.Frame(card, bg=p.bg)
         btn_row2.pack(fill="x")
-        _make_btn(
-            btn_row2,
-            tr(lang, "btn_snooze"),
-            lambda: (self.app.snooze_one_hour(), win.destroy()),
-            p,
-        ).pack(side="left", fill="x", expand=True, padx=(0, 4))
+
+        msg_slot = tk.Frame(btn_row2, bg=p.bg)
+        msg_slot.pack(side="left", fill="x", expand=True, padx=(0, 4))
+
+        def _render_msg_toggle() -> None:
+            for child in msg_slot.winfo_children():
+                child.destroy()
+            enabled = bool(self.app.cfg.data.get("notificationsEnabled", True))
+            lbl = tr(lang, "btn_messages_on" if enabled else "btn_messages_off")
+            _make_btn(
+                msg_slot,
+                lbl,
+                lambda: (self.app.toggle_notifications(), _render_msg_toggle()),
+                p,
+            ).pack(fill="x", expand=True)
+
+        _render_msg_toggle()
+
         _make_btn(
             btn_row2,
             tr(lang, "btn_settings"),

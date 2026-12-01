@@ -114,10 +114,11 @@ class UptimeGuardApp:
 
     def _build_tray_menu(self) -> pystray.Menu:
         lang = self.lang()
+        msg_key = "tray_messages_on" if self.cfg.data.get("notificationsEnabled", True) else "tray_messages_off"
         return pystray.Menu(
             pystray.MenuItem(tr(lang, "tray_dashboard"), lambda: self.ui.post(self.ui.show_flyout), default=True),
             pystray.MenuItem(tr(lang, "tray_check"), lambda: self.refresh_now(force_notify=True, force_health=True)),
-            pystray.MenuItem(tr(lang, "tray_snooze"), lambda: self.snooze_one_hour()),
+            pystray.MenuItem(tr(lang, msg_key), lambda: self.toggle_notifications()),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem(tr(lang, "tray_reboot"), lambda: self.ui.post(self.ui.show_reboot_dialog)),
             pystray.MenuItem(tr(lang, "tray_schedule"), lambda: self.ui.post(self.ui.show_schedule_dialog)),
@@ -159,6 +160,8 @@ class UptimeGuardApp:
     def _can_notify_now(self, force: bool = False) -> bool:
         if force:
             return True
+        if not self.cfg.data.get("notificationsEnabled", True):
+            return False
         now = datetime.now()
         if now < self.snooze_until:
             return False
@@ -246,6 +249,19 @@ class UptimeGuardApp:
                     self._notify_snapshot(snap, force=False)
             elif elapsed_min >= cd:
                 self._notify_snapshot(snap, force=False)
+
+    def toggle_notifications(self) -> bool:
+        new_val = not bool(self.cfg.data.get("notificationsEnabled", True))
+        self.cfg.data["notificationsEnabled"] = new_val
+        self.cfg.save(self.cfg.data)
+        self.log.info("Notifications toggled -> %s", "ON" if new_val else "OFF")
+        if self.tray:
+            self.tray.menu = self._build_tray_menu()
+            try:
+                self.tray.update_menu()
+            except Exception:
+                pass
+        return new_val
 
     def snooze_one_hour(self) -> None:
         self.snooze_until = datetime.now() + timedelta(hours=1)
